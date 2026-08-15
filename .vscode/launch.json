@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug SysAgent",
+      "cargo": {
+        "args": ["build", "--bin=sysagent", "--package=sysagent"]
+      },
+      "args": ["list all files"],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+*.sh
+/trash
+*~
+TODO
+*.cfg
+/.env
+*.db
+patch.txt
+/docs

@@ -1,0 +1,13 @@
+add
+create
+rem
+remove
+del
+delete
+update
+destroy
+wipe
+set
+clear
+purge
+modify

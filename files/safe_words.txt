@@ -1,0 +1,13 @@
+show
+list
+get
+find
+search
+locate
+fetch
+query
+inspect
+describe
+count
+check
+print

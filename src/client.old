@@ -1,0 +1,73 @@
+use std::ptr::null;
+
+use serde_json;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::UnixStream;
+
+use crate::command::execute_command;
+use crate::config::Config;
+use crate::logger::Logger;
+
+use crate::common::{process_input, AgentResponse, Input, InputSafety, InputType};
+
+// #[derive(Debug, serde::Serialize, serde::Deserialize)]
+// struct AgentResponse {
+//     success: bool,
+//     output: String,
+//     error: Option<String>,
+//     from_cache: bool,
+// }
+
+pub async fn run(command: String, config: Config, logger: Logger) {
+    if command.trim().is_empty() {
+        return;
+    }
+
+    logger.debug(&format!("Client request: {}", command));
+
+    match UnixStream::connect(&config.socket_path).await {
+        Ok(mut stream) => {
+            logger.debug("Connected to daemon");
+            if stream.write_all(command.as_bytes()).await.is_ok() {
+                let mut buf = vec![0u8; 4096];
+                if let Ok(n) = stream.read(&mut buf).await {
+                    logger.debug(&format!("Received {} bytes from daemon", n));
+                    let response_str = String::from_utf8_lossy(&buf[..n]);
+                    if let Ok(response) = serde_json::from_str::<AgentResponse>(&response_str) {
+                        if let Some(error) = response.error {
+                            eprintln!("Error: {}", error);
+                            logger.error(&format!("Client error: {}", error));
+                        } else if let Some(output) = response.output {
+                            println!("{}", output.as_str());
+                        } else {
+                            if response.safe {
+                                if let Some(command) = response.command.as_deref() {
+                                    match execute_command(command, &logger) {
+                                        Ok(output) => println!("{}", output),
+                                        Err(error) => eprintln!("{}", error),
+                                    }
+                                }
+                            } else {
+                                println!("{}", response.command.unwrap());
+                            }
+                        }
+                        return;
+                    } else {
+                        println!("{}", response_str);
+                        return;
+                    }
+                }
+            }
+        }
+        Err(e) => {
+            eprintln!("Warning: Daemon not running, executing directly");
+            eprintln!("Start daemon with: sysagent --daemon");
+            logger.error(&format!("Daemon not running: {}", e));
+
+            match execute_command(&command, &logger) {
+                Ok(output) => println!("{}", output),
+                Err(e) => eprintln!("Error: {}", e),
+            }
+        }
+    }
+}

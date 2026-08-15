@@ -1,0 +1,134 @@
+use regex::Regex;
+use crate::logger::Logger;
+
+pub fn extract_command(ai_response: &str, logger: &Logger) -> Option<String> {
+    // Try to extract command from code blocks
+    let re = Regex::new(r"```(?:bash|sh|shell)?\s*\n(.*?)\n```").unwrap();
+    if let Some(captures) = re.captures(ai_response) {
+        if let Some(cmd) = captures.get(1) {
+            let cmd = cmd.as_str().trim().to_string();
+            logger.debug(&format!("Extracted command from code block: {}", cmd));
+            return Some(cmd);
+        }
+    }
+
+    // Try to find commands that start with typical shell commands
+    let command_patterns = vec![
+        r"^\s*(ls|cd|pwd|echo|cat|grep|awk|sed|find|ps|top|htop|df|du|free|uname|whoami|id|date|uptime|wget|curl|ping|ssh|scp|rsync|tar|gzip|gunzip|zip|unzip|chmod|chown|mkdir|rm|cp|mv|touch|head|tail|less|more|sort|uniq|wc|tr|cut|paste|join|comm|diff|patch|make|gcc|g\+\+|python|perl|ruby|node|npm|pip|apt|yum|dnf|pacman|systemctl|service|journalctl|dmesg|ifconfig|ip|netstat|ss|route|nmap|telnet|nc|tcpdump|iptables|firewall-cmd|ufw|lsof|kill|killall|pgrep|pkill|renice|nice|time|watch|screen|tmux|nohup|bg|fg|jobs|wait|sleep|tar|gzip|gunzip|zip|unzip|find|xargs|parallel)\b",
+    ];
+
+    for pattern in command_patterns {
+        let re = Regex::new(pattern).unwrap();
+        if let Some(caps) = re.find(ai_response) {
+            let start = caps.start();
+            let rest = &ai_response[start..];
+            let end = rest.find('\n').unwrap_or(rest.len());
+            let line = &rest[..end];
+            
+            let clean_cmd = line.trim();
+            if !clean_cmd.is_empty() && clean_cmd.len() < 500 {
+                logger.debug(&format!("Extracted command from pattern match: {}", clean_cmd));
+                return Some(clean_cmd.to_string());
+            }
+        }
+    }
+
+    // If response is one line and looks like a command
+    let lines: Vec<&str> = ai_response.lines().collect();
+    if lines.len() == 1 {
+        let line = lines[0].trim();
+        if !line.contains(' ') && line.len() < 50 {
+            logger.debug(&format!("Extracted single line command: {}", line));
+            return Some(line.to_string());
+        }
+    }
+
+    // Try to find any line that looks like a command
+    for line in lines {
+        let line = line.trim();
+        if line.len() > 0 && line.len() < 200 {
+            let is_command = Regex::new(r"^(ls|cd|pwd|echo|cat|grep|awk|sed|find|ps|top|htop|df|du|free|uname|whoami|id|date|uptime|wget|curl|ping|ssh|scp|rsync|tar|gzip|gunzip|zip|unzip|chmod|chown|mkdir|rm|cp|mv|touch|head|tail|less|more|sort|uniq|wc|tr|cut|paste|join|comm|diff|patch|make|gcc|g\+\+|python|perl|ruby|node|npm|pip|apt|yum|dnf|pacman|systemctl|service|journalctl|dmesg|ifconfig|ip|netstat|ss|route|nmap|telnet|nc|tcpdump|iptables|firewall-cmd|ufw|lsof|kill|killall|pgrep|pkill|renice|nice|time|watch|screen|tmux|nohup|bg|fg|jobs|wait|sleep)\b").unwrap();
+            if is_command.is_match(line) {
+                logger.debug(&format!("Extracted command from line: {}", line));
+                return Some(line.to_string());
+            }
+        }
+    }
+
+    // Special case: if response is "top 5" without specifying command, default to ps
+    if ai_response.to_lowercase().contains("top 5") || 
+       ai_response.to_lowercase().contains("top five") {
+        logger.debug("Using default command for 'top 5'");
+        return Some("ps aux --sort=-%cpu | head -6".to_string());
+    }
+
+    logger.warn("Could not extract any command from AI response");
+    None
+}
+
+pub fn execute_command(command: &str, logger: &Logger) -> Result<String, String> {
+    logger.debug(&format!("Executing command: {}", command));
+    
+    let parts: Vec<&str> = command.split_whitespace().collect();
+    if parts.is_empty() {
+        return Err("Empty command".to_string());
+    }
+
+    let needs_shell = command.contains('|') || command.contains('&') || command.contains(';') || 
+                     command.contains('<') || command.contains('>') || command.contains('`') ||
+                     command.contains('$') || command.contains('*') || command.contains('?') ||
+                     command.contains('{') || command.contains('}') || command.contains('(') ||
+                     command.contains(')');
+
+    if needs_shell {
+        logger.debug("Executing through shell (bash -c)");
+        let output = std::process::Command::new("bash")
+            .arg("-c")
+            .arg(command)
+            .output()
+            .map_err(|e| format!("Failed to execute command: {}", e))?;
+
+        if output.status.success() {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            
+            if !stderr.is_empty() && !stdout.is_empty() {
+                Ok(format!("{}\n{}", stdout, stderr))
+            } else if !stderr.is_empty() {
+                Ok(stderr.to_string())
+            } else {
+                Ok(stdout.to_string())
+            }
+        } else {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            logger.error(&format!("Command failed: {}", stderr));
+            Err(stderr.to_string())
+        }
+    } else {
+        let cmd = parts[0];
+        let args = &parts[1..];
+        logger.debug(&format!("Executing directly: {} with args: {:?}", cmd, args));
+
+        let output = std::process::Command::new(cmd)
+            .args(args)
+            .output()
+            .map_err(|e| format!("Failed to execute command: {}", e))?;
+
+        if output.status.success() {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            
+            if !stderr.is_empty() && !stdout.is_empty() {
+                Ok(format!("{}\n{}", stdout, stderr))
+            } else if !stderr.is_empty() {
+                Ok(stderr.to_string())
+            } else {
+                Ok(stdout.to_string())
+            }
+        } else {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            logger.error(&format!("Command failed: {}", stderr));
+            Err(stderr.to_string())
+        }
+    }
+}

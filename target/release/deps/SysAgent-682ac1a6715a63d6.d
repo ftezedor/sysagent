@@ -1,0 +1,28 @@
+/mnt/data/home/blau/workspace/Rust/AI/sys-agent/target/release/deps/SysAgent-682ac1a6715a63d6.d: src/main.rs src/config.rs src/logger.rs src/command.rs src/daemon.rs src/client.rs src/ai/mod.rs src/ai/groq.rs src/ai/openai.rs src/ai/claude.rs src/ai/local.rs src/cache.rs src/crypto.rs src/config_builder.rs src/prompt.rs src/console.rs src/os.rs src/common.rs src/../files/safe_words.txt src/../files/unsafe_words.txt src/../files/command_prompt.txt src/../files/question_prompt.txt /tmp/sysagent_package_name.txt /tmp/sysagent_package_version.txt
+
+/mnt/data/home/blau/workspace/Rust/AI/sys-agent/target/release/deps/SysAgent-682ac1a6715a63d6: src/main.rs src/config.rs src/logger.rs src/command.rs src/daemon.rs src/client.rs src/ai/mod.rs src/ai/groq.rs src/ai/openai.rs src/ai/claude.rs src/ai/local.rs src/cache.rs src/crypto.rs src/config_builder.rs src/prompt.rs src/console.rs src/os.rs src/common.rs src/../files/safe_words.txt src/../files/unsafe_words.txt src/../files/command_prompt.txt src/../files/question_prompt.txt /tmp/sysagent_package_name.txt /tmp/sysagent_package_version.txt
+
+src/main.rs:
+src/config.rs:
+src/logger.rs:
+src/command.rs:
+src/daemon.rs:
+src/client.rs:
+src/ai/mod.rs:
+src/ai/groq.rs:
+src/ai/openai.rs:
+src/ai/claude.rs:
+src/ai/local.rs:
+src/cache.rs:
+src/crypto.rs:
+src/config_builder.rs:
+src/prompt.rs:
+src/console.rs:
+src/os.rs:
+src/common.rs:
+src/../files/safe_words.txt:
+src/../files/unsafe_words.txt:
+src/../files/command_prompt.txt:
+src/../files/question_prompt.txt:
+/tmp/sysagent_package_name.txt:
+/tmp/sysagent_package_version.txt:

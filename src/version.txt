@@ -1,0 +1,2 @@
+SysAgent v0.1.25
+Copyright (c) 2026 - Fabio Tezedor
